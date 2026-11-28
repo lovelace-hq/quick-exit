@@ -1,0 +1,9 @@
+# Requires mod_headers + mod_rewrite + AllowOverride FileInfo.
+# Copy exit.html and exit.js to the document root.
+RewriteEngine On
+RewriteRule ^exit$ exit.html [END]
+<FilesMatch "^exit(\.html)?$">
+  Header always set Clear-Site-Data "\"cache\", \"cookies\", \"storage\""
+  Header always set Cache-Control "no-store"
+  Header always set Referrer-Policy "no-referrer"
+</FilesMatch>

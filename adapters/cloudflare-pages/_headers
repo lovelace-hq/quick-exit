@@ -1,0 +1,6 @@
+/exit
+  Clear-Site-Data: "cache", "cookies", "storage"
+  Cache-Control: no-store
+/exit.html
+  Clear-Site-Data: "cache", "cookies", "storage"
+  Cache-Control: no-store
