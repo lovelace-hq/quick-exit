@@ -1,0 +1,1 @@
+addEventListener('load',function(){setTimeout(function(){location.replace('https://www.wikipedia.org/')},new URLSearchParams(location.search).get('v')==='5'?2500:750)},{once:true});

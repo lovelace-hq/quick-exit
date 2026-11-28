@@ -1,0 +1,1 @@
+addEventListener('load',function(){setTimeout(function(){var pop=null;try{pop=window.open('https://weather.com/','_blank');if(pop)pop.opener=null}catch(e){}location.replace(pop?'https://www.wikipedia.org/':'https://weather.com/')},250)},{once:true});

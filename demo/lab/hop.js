@@ -1,0 +1,1 @@
+try{if(window.opener)window.opener.focus()}catch(e){}setTimeout(function(){try{window.focus()}catch(e){}try{window.opener=null}catch(e){}location.replace('https://weather.com/')},1500);

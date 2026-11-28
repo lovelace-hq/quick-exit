@@ -16,6 +16,7 @@ export default {async fetch(request, env) {
   const headers = new Headers(response.headers);
   headers.set('Content-Security-Policy', "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   headers.set('Referrer-Policy','no-referrer');
+  if (new URL(request.url).pathname.startsWith('/lab')) { headers.set('Cache-Control','no-store'); headers.set('X-Robots-Tag','noindex'); }
   headers.set('X-Content-Type-Options','nosniff');
   return new Response(response.body,{status:response.status,headers});
 }};
