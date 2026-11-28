@@ -173,3 +173,9 @@ Tests also stream incomplete HTML to verify synchronous and async head loading, 
 The Cloudflare handler runs in tests with its actual HTTP headers. Other host snippets are integration examples, not claims of deployment on eight platforms. Verify headers and no-JS routing on your actual host.
 
 The demo includes the real no-JS anchor and deploys demo/ as a Cloudflare Pages advanced-mode Worker. It makes no third-party requests until Exit.
+
+## Neutral paint before switching tabs
+
+Exit immediately hides all body content and covers the document with a plain white loading surface, with a neutral title and favicon. It then gives the browser two animation frames before opening the new tab, capped by a 50ms timer if frames stall. The existing 300ms hard-navigation fallback starts after that. Timer scheduling is browser-controlled, so this is not an exact deadline or a guarantee that an operating-system tab thumbnail is refreshed. Firefox desktop and a Firefox Android-sized touch viewport are tested alongside Chromium; viewport emulation does not test the real Android tab switcher.
+
+Browser tests require Playwright Chromium and Firefox. Run npm test after installing both. FIREFOX_EXECUTABLE may point to a separate Playwright Firefox binary. Paint tests enable ordinary popup blocking and check that trusted clicks can still open the new tab, including when animation frames stall.

@@ -30,17 +30,21 @@
   function swallow(p) { try { if (p && typeof p.then === 'function') p.then(noop, noop); } catch (e) {} }
   var overlay;
   function cover() {
+    // Hide the sensitive DOM too: a composited overlay alone may not make it
+    // into a tab-switcher snapshot before another tab receives focus.
+    try { document.documentElement.style.setProperty('background', '#ffffff', 'important'); } catch (e) {}
+    try { if (document.body) document.body.style.setProperty('display', 'none', 'important'); } catch (e) {}
     try {
       if (!overlay) {
         overlay = document.getElementById('qx-cover') || document.createElement('div');
         overlay.id = 'qx-cover';
         overlay.setAttribute('role', 'status');
         overlay.setAttribute('aria-label', 'Weather');
-        overlay.textContent = 'Weather. Loading the forecast.';
+        overlay.textContent = '';
         // Individual CSSOM properties require neither an inline style block nor eval.
         var st = overlay.style;
         st.position = 'fixed'; st.inset = '0'; st.zIndex = '2147483647';
-        st.background = '#cfe5f7'; st.color = '#1b2b3a';
+        st.background = '#ffffff'; st.color = '#1b2b3a';
         st.font = '18px/1.5 sans-serif'; st.padding = '32px 20px';
         document.documentElement.appendChild(overlay);
       }
@@ -58,6 +62,10 @@
     } catch (e) {}
     if (fired) return;
     fired = true;
+    var continued = false;
+    function leaveAfterPaint() {
+    if (continued) return;
+    continued = true;
     var pop = null, EXIT = PATH;
     try {
       pop = window.open('about:blank', '_blank');
@@ -88,11 +96,18 @@
       }
     } catch (e) {}
     try { window.location.replace(EXIT); } catch (e) {}
+    }
+    // Two frames give the neutral DOM a rendering opportunity before opening
+    // another tab. The cap handles throttled/background rAF, and keeps us well
+    // inside transient user activation. Neither path can open twice.
+    try { window.setTimeout(leaveAfterPaint, 50); } catch (e) { leaveAfterPaint(); }
+    try { window.requestAnimationFrame(function () { window.requestAnimationFrame(leaveAfterPaint); }); } catch (e) {}
   }
   window.__quickExit = go;
   window.QuickExit = Object.assign({}, config, { newTabUrl: NEW, oldTabUrl: OLD, exitPath: PATH, go: go });
   var injected = null;
   function bind() {
+    if (fired) { cover(); return; }
     try {
       if (!document.body) return;
       var anchors = document.querySelectorAll('a[data-quick-exit]');

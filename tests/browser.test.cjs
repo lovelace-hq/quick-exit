@@ -49,37 +49,37 @@ const {ctx,page}=await setup();await page.goto(base);const pp=page.waitForEvent(
 const pop=await pp;await pop.waitForURL('https://weather.com/');await page.waitForURL('https://www.wikipedia.org/');assert.equal(await pop.evaluate(()=>window.opener),null);await ctx.close();});
 test('popup blocked routes only old tab to weather',async()=>{
 const {ctx,page}=await setup();await page.addInitScript(()=>window.open=()=>null);await page.goto(base);
-await page.locator('[data-quick-exit]').click();await page.waitForURL('https://weather.com/');assert.equal(ctx.pages().length,1);await ctx.close();});
+await page.locator('[data-quick-exit]').click();await page.waitForFunction(()=>location.hostname==='weather.com');assert.equal(ctx.pages().length,1);await ctx.close();});
 test('neutral cover title favicon applied synchronously before popup',async()=>{
 const {ctx,page}=await setup();await page.addInitScript(()=>window.open=()=>{window.snapshot={title:document.title,cover:getComputedStyle(document.getElementById('qx-cover')).display,favicon:document.querySelector('link[rel~="icon"]').href};return null;});
-await page.goto(base);const s=await page.evaluate(()=>{QuickExit.go();return window.snapshot;});assert.equal(s.title,'Weather');assert.equal(s.cover,'block');assert.match(s.favicon,/^data:image\/svg/);await ctx.close();});
+await page.goto(base);const s=await page.evaluate(()=>{QuickExit.go();return {title:document.title,cover:getComputedStyle(document.getElementById('qx-cover')).display,favicon:document.querySelector('link[rel~="icon"]').href};});assert.equal(s.title,'Weather');assert.equal(s.cover,'block');assert.match(s.favicon,/^data:image\/svg/);await ctx.close();});
 test('double Escape exits, repeated keydown does not count',async()=>{
 const {ctx,page}=await setup();await page.addInitScript(()=>window.open=()=>null);await page.goto(base);await page.keyboard.press('Escape');assert.equal(page.url(),base+'/');
-await page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',repeat:true})));assert.equal(page.url(),base+'/');await page.keyboard.press('Escape');await page.waitForURL('https://weather.com/');await ctx.close();});
+await page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',repeat:true})));assert.equal(page.url(),base+'/');await page.keyboard.press('Escape');await page.waitForFunction(()=>location.hostname==='weather.com');await ctx.close();});
 test('config styles label position and disables Escape',async()=>{
 const {ctx,page}=await setup();await page.goto(base+'/config');const a=page.locator('[data-quick-exit]');assert.equal(await a.textContent(),'Leave');
 assert.equal(await a.evaluate(e=>e.style.left!==''&&e.style.bottom!==''),true);await page.keyboard.press('Escape');await page.keyboard.press('Escape');assert.equal(page.url(),base+'/config');await ctx.close();});
 test('existing anchor content and host styling retained',async()=>{
 const {ctx,page}=await setup();await page.goto(base+'/existing');const a=page.locator('[data-quick-exit]');assert.equal(await a.count(),1);assert.equal(await a.textContent(),'Go now');assert.equal(await a.getAttribute('style'),null);await ctx.close();});
 test('no JS plain anchor and server refresh work',async()=>{
-const {ctx,page}=await setup({javaScriptEnabled:false});await page.goto(base+'/existing');await page.locator('[data-quick-exit]').click();await page.waitForURL('https://weather.com/');await ctx.close();});
+const {ctx,page}=await setup({javaScriptEnabled:false});await page.goto(base+'/existing');await page.locator('[data-quick-exit]').click();await page.waitForFunction(()=>location.hostname==='weather.com');await ctx.close();});
 test('client-only wipe removes local/session IDB caches SW and visible cookie',async()=>{
 const {ctx,page}=await setup();await page.addInitScript(()=>window.open=()=>null);await page.goto(base+'/client');
 await page.evaluate(async()=>{localStorage.setItem('secret','yes');sessionStorage.setItem('secret','yes');document.cookie='secret=yes; path=/';
 await new Promise((resolve,reject)=>{const r=indexedDB.open('secret',1);r.onsuccess=()=>{r.result.close();resolve()};r.onerror=reject;});
 const c=await caches.open('secret');await c.put('/sensitive',new Response('secret'));await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;});
-await page.locator('[data-quick-exit]').click();await page.waitForURL('https://weather.com/');await page.goto(base+'/probe');
+await page.locator('[data-quick-exit]').click();await page.waitForFunction(()=>location.hostname==='weather.com');await page.goto(base+'/probe');
 const result=await page.evaluate(async()=>({local:localStorage.length,session:sessionStorage.length,db:(await indexedDB.databases()).length,cache:(await caches.keys()).length,sw:(await navigator.serviceWorker.getRegistrations()).length,cookie:document.cookie}));
 assert.deepEqual(result,{local:0,session:0,db:0,cache:0,sw:0,cookie:''});await ctx.close();});
 test('server CSD removes HttpOnly cookies and returns no-store',async()=>{
 const {ctx,page}=await setup();await page.addInitScript(()=>window.open=()=>null);await page.goto(base);await ctx.addCookies([{name:'httpOnlySecret',value:'yes',url:base,httpOnly:true}]);
 const rp=page.waitForResponse(r=>new URL(r.url()).pathname==='/exit');await page.locator('[data-quick-exit]').click();const response=await rp;
 const headers=await response.allHeaders();assert.equal(headers['clear-site-data'],'"cache", "cookies", "storage"');assert.equal(headers['cache-control'],'no-store');
-await page.waitForURL('https://weather.com/');assert.equal((await ctx.cookies(base)).length,0);await ctx.close();});
+await page.waitForFunction(()=>location.hostname==='weather.com');assert.equal((await ctx.cookies(base)).length,0);await ctx.close();});
 test('throwing storage and popup APIs do not stop exit',async()=>{
 const {ctx,page}=await setup();await page.addInitScript(()=>{window.open=()=>{throw Error('blocked')};
 for(const key of ['localStorage','sessionStorage','indexedDB','caches'])Object.defineProperty(window,key,{get(){throw Error('blocked')}});});
-await page.goto(base);await page.locator('[data-quick-exit]').click();await page.waitForURL('https://weather.com/');await ctx.close();});
+await page.goto(base);await page.locator('[data-quick-exit]').click();await page.waitForFunction(()=>location.hostname==='weather.com');await ctx.close();});
 test('server accepts fixed routing enum only',async()=>{
 for(const suffix of ['?url=https://evil.invalid','?destination=https://evil.invalid','?destination=other']){
 const r=await worker.fetch(new Request('https://test.invalid/exit'+suffix),{});assert.equal(r.headers.get('Refresh'),suffix==='?destination=other'?'1;url=https://www.wikipedia.org/':'1;url=https://weather.com/');}});
@@ -88,7 +88,7 @@ const {ctx,page}=await setup();await page.addInitScript(()=>window.QuickExit={la
 await page.goto(base+'/config');assert.equal(await page.locator('[data-quick-exit]').textContent(),'Leave');
 assert.equal(await page.evaluate(()=>QuickExit.newTabUrl),'https://weather.com/');assert.equal(await page.evaluate(()=>QuickExit.oldTabUrl),'https://www.wikipedia.org/');assert.equal(await page.evaluate(()=>QuickExit.exitPath),'/exit');await ctx.close();});
 test('minified build routes identically',async()=>{
-const {ctx,page}=await setup();await page.addInitScript(()=>window.open=()=>null);await page.goto(base+'/min');await page.locator('[data-quick-exit]').click();await page.waitForURL('https://weather.com/');await ctx.close();});
+const {ctx,page}=await setup();await page.addInitScript(()=>window.open=()=>null);await page.goto(base+'/min');await page.locator('[data-quick-exit]').click();await page.waitForFunction(()=>location.hostname==='weather.com');await ctx.close();});
 test('static fallback keeps no-JS refresh and enum script',()=>{
 assert.match(fs.readFileSync('exit.html','utf8'),/<noscript><meta http-equiv="refresh" content="0;url=https:\/\/weather.com\/"><\/noscript>/);assert.match(fs.readFileSync('exit.js','utf8'),/destination.*other/);});
 
@@ -111,14 +111,18 @@ for (const mode of ['sync','async']) {
  });
  test(mode+' head loading arms Escape and overlay before body exists',async()=>{
   const {ctx,page}=await setup();
-  await page.addInitScript(()=>window.open=()=>{window.early={covered:document.getElementById('qx-cover').style.display,title:document.title,body:!!document.body};return null;});
+  let received;
+  const captured=new Promise(r=>received=r);
+  await page.exposeFunction('captureEarly',data=>received(data));
+  await page.addInitScript(()=>window.open=()=>{window.early={covered:document.getElementById('qx-cover').style.display,title:document.title,body:!!document.body};window.captureEarly(window.early);return null;});
   await page.goto(base+'/stream-'+mode,{waitUntil:'commit'});
   await page.waitForFunction(()=>!!window.QuickExit);
-  const early=await page.evaluate(()=>{
+  await page.evaluate(()=>{
    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
-   return window.early;
+
   });
+  const early=await captured;
   assert.deepEqual(early,{covered:'block',title:'Weather',body:false});
   streams.get('/stream-'+mode).end();
   await page.waitForFunction(()=>location.hostname==='weather.com');
