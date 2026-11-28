@@ -1,6 +1,8 @@
 /exit
   Clear-Site-Data: "cache", "cookies", "storage"
+  X-Quick-Exit: 1
   Cache-Control: no-store
 /exit.html
   Clear-Site-Data: "cache", "cookies", "storage"
+  X-Quick-Exit: 1
   Cache-Control: no-store

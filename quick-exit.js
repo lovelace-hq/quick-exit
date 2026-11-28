@@ -22,6 +22,48 @@
     var path = new URL(option('exitPath', PATH), location.href);
     if (path.origin === location.origin && path.pathname !== location.pathname) PATH = path.pathname + path.search;
   } catch (e) {}
+  // /exit is only used once a same-origin probe proves it is a real exit route.
+  // Until then (or if the probe fails, 404s or times out) go straight to the destination.
+  var verified = false, routeVerified = false, exitTarget = null, probeAbort = null, probeTimer = null;
+  function target(popOpened) {
+    if (routeVerified) return PATH + (popOpened ? (PATH.indexOf('?') < 0 ? '?' : '&') + 'destination=other' : '');
+    return popOpened ? OLD : NEW;
+  }
+  function trusted(res) {
+    if (!res) return false;
+    if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) return true;
+    if (res.status !== 200 || !res.headers) return false;
+    if (res.headers.get('x-quick-exit') !== '1') return false;
+    var csd = res.headers.get('clear-site-data');
+    return csd === null || csd.length > 0; // null means the browser hides it
+  }
+  function probe() {
+    try {
+      if (fired || verified || !window.fetch || !/^https?:$/.test(location.protocol)) return;
+      if (typeof AbortController === 'function') probeAbort = new AbortController();
+      var signal = probeAbort ? probeAbort.signal : undefined;
+      function attempt(method) {
+        return fetch(PATH, { method: method, redirect: 'manual', cache: 'no-store', credentials: 'omit', signal: signal });
+      }
+      function settle(ok) {
+        if (probeTimer) { window.clearTimeout(probeTimer); probeTimer = null; }
+        if (!ok || fired || verified) return;
+        verified = true;
+        try { if (window.QuickExit) window.QuickExit.verified = true; } catch (e) {}
+        setHrefs();
+      }
+      probeTimer = window.setTimeout(function () { try { if (probeAbort) probeAbort.abort(); } catch (e) {} }, 4000);
+      attempt('HEAD').then(function (res) {
+        if (res.status === 405 || res.status === 501) return attempt('GET');
+        return res;
+      }, function () { return signal && signal.aborted ? null : attempt('GET'); })
+        .then(function (res) { settle(trusted(res)); }, function () { settle(false); });
+    } catch (e) {}
+  }
+  function startProbe() {
+    var run = function () { window.setTimeout(probe, 0); };
+    try { if (window.requestIdleCallback) window.requestIdleCallback(probe, { timeout: 2000 }); else run(); } catch (e) { run(); }
+  }
   var enabledEsc = option('escape', true);
   enabledEsc = enabledEsc !== false && enabledEsc !== 'false';
   var fired = false, lastEsc = null;
@@ -97,6 +139,10 @@
     } catch (e) {}
   }
   function go() {
+    if (!fired) {
+      routeVerified = verified;
+      try { if (probeAbort) probeAbort.abort(); } catch (e) {}
+    }
     cover();
     try { document.title = 'Weather'; } catch (e) {}
     try {
@@ -110,12 +156,12 @@
     function leaveAfterPaint() {
     if (continued) return;
     continued = true;
-    var pop = null, EXIT = PATH;
+    var pop = null, EXIT = target(false);
     try {
       pop = window.open('about:blank', '_blank');
       if (pop) { try { pop.opener = null; } catch (e) {} try { pop.location.replace(NEW); } catch (e) { try { pop.location.href = NEW; } catch (e2) { pop = null; } } }
     } catch (e) { pop = null; }
-    if (pop) EXIT = PATH + (PATH.indexOf('?') < 0 ? '?' : '&') + 'destination=other';
+    EXIT = exitTarget = target(!!pop);
     try { window.setTimeout(function () { try { window.location.replace(EXIT); } catch (e) {} }, 300); } catch (e) {}
     try { window.localStorage.clear(); } catch (e) {}
     try { window.sessionStorage.clear(); } catch (e) {}
@@ -132,7 +178,7 @@
         paths.forEach(function (p) { domains.forEach(function (d) { try { document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=' + p + d; } catch (e) {} }); });
       });
     } catch (e) {}
-    try { history.replaceState({ qx: 1 }, '', EXIT); for (var k = 0; k < 4; k++) history.pushState({ qx: 1 }, '', EXIT); } catch (e) {}
+    try { var hu = routeVerified ? EXIT : location.href; history.replaceState({ qx: 1 }, '', hu); for (var k = 0; k < 4; k++) history.pushState({ qx: 1 }, '', hu); } catch (e) {}
     try {
       if (window.navigation && typeof navigation.navigate === 'function') {
         var r = navigation.navigate(EXIT, { history: 'replace' });
@@ -148,8 +194,14 @@
     try { window.requestAnimationFrame(function () { window.requestAnimationFrame(leaveAfterPaint); }); } catch (e) {}
   }
   window.__quickExit = go;
-  window.QuickExit = Object.assign({}, config, { newTabUrl: NEW, oldTabUrl: OLD, exitPath: PATH, initialCover: initialEnabled, initialCoverDelay: initialDelay, go: go });
+  window.QuickExit = Object.assign({}, config, { verified: false, newTabUrl: NEW, oldTabUrl: OLD, exitPath: PATH, initialCover: initialEnabled, initialCoverDelay: initialDelay, go: go });
   var injected = null;
+  function setHrefs() {
+    try {
+      var list = document.querySelectorAll('a[data-quick-exit]');
+      for (var i = 0; i < list.length; i++) if (list[i].__quickExitOwned) list[i].href = PATH;
+    } catch (e) {}
+  }
   function bind() {
     positionInitialCover();
     if (fired) { cover(); return; }
@@ -173,7 +225,8 @@
         var el = anchors[i];
         if (el.__quickExitBound) continue;
         el.__quickExitBound = true;
-        el.href = PATH;
+        el.href = verified ? PATH : NEW;
+        el.__quickExitOwned = true;
         el.rel = 'noreferrer';
         if (enabledEsc && !el.getAttribute('aria-description')) el.setAttribute('aria-description', 'Press Escape twice quickly to leave this page.');
         if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', option('label', 'Exit') + '. Leave this page quickly');
@@ -209,7 +262,7 @@
     } catch (e) {}
   }, true);
   function escaped() {
-    try { if (fired || location.pathname === PATH.split('?')[0] || (history.state && history.state.qx)) { cover(); try { document.title = 'Weather'; } catch (e) {} window.location.replace(PATH); } } catch (e) {}
+    try { if (fired || location.pathname === PATH.split('?')[0] || (history.state && history.state.qx)) { cover(); try { document.title = 'Weather'; } catch (e) {} window.location.replace(exitTarget || (verified ? PATH : NEW)); } } catch (e) {}
   }
   window.addEventListener('pageshow', function (ev) { if (ev && ev.persisted) escaped(); });
   window.addEventListener('popstate', escaped);
@@ -227,4 +280,6 @@
     }, { once: true });
   }
   bind();
+  if (document.readyState === 'complete') startProbe();
+  else window.addEventListener('load', startProbe, { once: true });
 })();

@@ -41,7 +41,7 @@ return {ctx,page:await ctx.newPage()};}
 test('injected anchor is accessible under strict CSP',async()=>{
 const {ctx,page}=await setup(),violations=[];await page.exposeFunction('violation',s=>violations.push(s));
 await page.addInitScript(()=>document.addEventListener('securitypolicyviolation',e=>window.violation(e.violatedDirective)));
-await page.goto(base);const a=page.locator('[data-quick-exit]');assert.equal(await a.textContent(),'Exit');assert.equal(await a.getAttribute('href'),'/exit');
+await page.goto(base);const a=page.locator('[data-quick-exit]');assert.equal(await a.textContent(),'Exit');await page.waitForFunction(()=>QuickExit.verified===true);assert.equal(await a.getAttribute('href'),'/exit');
 assert.equal(await a.evaluate(e=>getComputedStyle(e).position),'fixed');await a.focus();assert.equal(await a.evaluate(e=>e===document.activeElement),true);
 assert.equal(await a.evaluate(e=>e.getBoundingClientRect().height>=44),true);assert.deepEqual(violations,[]);await ctx.close();});
 test('popup allowed routes new tab weather, old tab Wikipedia',async()=>{
@@ -72,7 +72,7 @@ await page.locator('[data-quick-exit]').click();await page.waitForFunction(()=>l
 const result=await page.evaluate(async()=>({local:localStorage.length,session:sessionStorage.length,db:(await indexedDB.databases()).length,cache:(await caches.keys()).length,sw:(await navigator.serviceWorker.getRegistrations()).length,cookie:document.cookie}));
 assert.deepEqual(result,{local:0,session:0,db:0,cache:0,sw:0,cookie:''});await ctx.close();});
 test('server CSD removes HttpOnly cookies and returns no-store',async()=>{
-const {ctx,page}=await setup();await page.addInitScript(()=>window.open=()=>null);await page.goto(base);await ctx.addCookies([{name:'httpOnlySecret',value:'yes',url:base,httpOnly:true}]);
+const {ctx,page}=await setup();await page.addInitScript(()=>window.open=()=>null);await page.goto(base);await page.waitForFunction(()=>QuickExit.verified===true);await ctx.addCookies([{name:'httpOnlySecret',value:'yes',url:base,httpOnly:true}]);
 const rp=page.waitForResponse(r=>new URL(r.url()).pathname==='/exit');await page.locator('[data-quick-exit]').click();const response=await rp;
 const headers=await response.allHeaders();assert.equal(headers['clear-site-data'],'"cache", "cookies", "storage"');assert.equal(headers['cache-control'],'no-store');
 await page.waitForFunction(()=>location.hostname==='weather.com');assert.equal((await ctx.cookies(base)).length,0);await ctx.close();});
