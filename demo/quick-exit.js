@@ -1,0 +1,145 @@
+/*! Quick Exit | MIT | https://github.com/lovelace-hq/quick-exit */
+(function () {
+  'use strict';
+  if (window.__quickExitInstalled) return;
+  window.__quickExitInstalled = true;
+  var script = document.currentScript, data = script ? script.dataset : {};
+  var config = window.QuickExit || {};
+  function option(key, fallback) {
+    return data[key] !== undefined ? data[key] : config[key] !== undefined ? config[key] : fallback;
+  }
+  function external(key, fallback) {
+    try {
+      var u = new URL(option(key, fallback));
+      if (u.protocol === 'https:' && !u.username && !u.password) return u.href;
+    } catch (e) {}
+    return fallback;
+  }
+  var NEW = external('newTabUrl', 'https://weather.com/');
+  var OLD = external('oldTabUrl', 'https://www.wikipedia.org/');
+  var PATH = '/exit';
+  try {
+    var path = new URL(option('exitPath', PATH), location.href);
+    if (path.origin === location.origin && path.pathname !== location.pathname) PATH = path.pathname + path.search;
+  } catch (e) {}
+  var enabledEsc = option('escape', true);
+  enabledEsc = enabledEsc !== false && enabledEsc !== 'false';
+  var fired = false, lastEsc = null;
+  var FAV = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#4a90d9"/><circle cx="32" cy="32" r="12" fill="#ffd54a"/><g stroke="#ffd54a" stroke-width="4" stroke-linecap="round"><path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M49 15l-4 4M19 45l-4 4"/></g></svg>');
+  function noop() {}
+  function swallow(p) { try { if (p && typeof p.then === 'function') p.then(noop, noop); } catch (e) {} }
+  var overlay;
+  function cover() {
+    try {
+      if (!overlay) {
+        overlay = document.getElementById('qx-cover') || document.createElement('div');
+        overlay.id = 'qx-cover';
+        overlay.setAttribute('role', 'status');
+        overlay.setAttribute('aria-label', 'Weather');
+        overlay.textContent = 'Weather. Loading the forecast.';
+        // Individual CSSOM properties require neither an inline style block nor eval.
+        var st = overlay.style;
+        st.position = 'fixed'; st.inset = '0'; st.zIndex = '2147483647';
+        st.background = '#cfe5f7'; st.color = '#1b2b3a';
+        st.font = '18px/1.5 sans-serif'; st.padding = '32px 20px';
+        document.documentElement.appendChild(overlay);
+      }
+      overlay.removeAttribute('hidden');
+      overlay.style.setProperty('display', 'block', 'important');
+    } catch (e) {}
+  }
+  function go() {
+    cover();
+    try { document.title = 'Weather'; } catch (e) {}
+    try {
+      var links = document.querySelectorAll('link[rel~="icon"]');
+      if (links.length) { for (var i = 0; i < links.length; i++) { links[i].setAttribute('href', FAV); links[i].setAttribute('type', 'image/svg+xml'); } }
+      else { var l = document.createElement('link'); l.rel = 'icon'; l.href = FAV; document.head.appendChild(l); }
+    } catch (e) {}
+    if (fired) return;
+    fired = true;
+    var pop = null, EXIT = PATH;
+    try {
+      pop = window.open('about:blank', '_blank');
+      if (pop) { try { pop.opener = null; } catch (e) {} try { pop.location.replace(NEW); } catch (e) { try { pop.location.href = NEW; } catch (e2) { pop = null; } } }
+    } catch (e) { pop = null; }
+    if (pop) EXIT = PATH + (PATH.indexOf('?') < 0 ? '?' : '&') + 'destination=other';
+    try { window.setTimeout(function () { try { window.location.replace(EXIT); } catch (e) {} }, 300); } catch (e) {}
+    try { window.localStorage.clear(); } catch (e) {}
+    try { window.sessionStorage.clear(); } catch (e) {}
+    try { if (window.indexedDB && indexedDB.databases) indexedDB.databases().then(function (dbs) { dbs.forEach(function (d) { try { indexedDB.deleteDatabase(d.name); } catch (e) {} }); }, noop); } catch (e) {}
+    try { if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { try { swallow(caches.delete(k)); } catch (e) {} }); }, noop); } catch (e) {}
+    try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { try { swallow(r.unregister()); } catch (e) {} }); }, noop); } catch (e) {}
+    try {
+      var names = document.cookie.split(';'), host = location.hostname.split('.'), paths = ['/'], segs = location.pathname.split('/').filter(Boolean), acc = '';
+      segs.forEach(function (s) { acc += '/' + s; paths.push(acc); });
+      var domains = [''];
+      for (var j = 0; j < host.length - 1; j++) domains.push('; domain=' + host.slice(j).join('.'));
+      names.forEach(function (c) {
+        var n = c.split('=')[0].trim(); if (!n) return;
+        paths.forEach(function (p) { domains.forEach(function (d) { try { document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=' + p + d; } catch (e) {} }); });
+      });
+    } catch (e) {}
+    try { history.replaceState({ qx: 1 }, '', EXIT); for (var k = 0; k < 4; k++) history.pushState({ qx: 1 }, '', EXIT); } catch (e) {}
+    try {
+      if (window.navigation && typeof navigation.navigate === 'function') {
+        var r = navigation.navigate(EXIT, { history: 'replace' });
+        if (r) { swallow(r.committed); swallow(r.finished); }
+      }
+    } catch (e) {}
+    try { window.location.replace(EXIT); } catch (e) {}
+  }
+  window.__quickExit = go;
+  window.QuickExit = Object.assign({}, config, { newTabUrl: NEW, oldTabUrl: OLD, exitPath: PATH, go: go });
+  function bind() {
+    try {
+      var anchors = document.querySelectorAll('a[data-quick-exit]');
+      if (!anchors.length) {
+        var a = document.createElement('a');
+        a.setAttribute('data-quick-exit', '');
+        a.textContent = option('label', 'Exit');
+        document.body.appendChild(a);
+        anchors = [a];
+      }
+      for (var i = 0; i < anchors.length; i++) {
+        var el = anchors[i];
+        el.href = PATH;
+        el.rel = 'noreferrer';
+        el.setAttribute('aria-keyshortcuts', enabledEsc ? 'Escape Escape' : '');
+        if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', option('label', 'Exit') + '. Leave this page quickly');
+        // Existing anchors keep their host styling. Injected anchor is fixed and keyboard usable.
+        if (anchors.length === 1 && !el.className && !el.id) {
+          el.id = 'quick-exit';
+          var st = el.style;
+          st.position = 'fixed'; st.zIndex = '2147483646';
+          var pos = option('position', 'top-right');
+          st[pos.indexOf('bottom') === 0 ? 'bottom' : 'top'] = 'max(16px, env(safe-area-inset-top))';
+          st[pos.indexOf('left') > -1 ? 'left' : 'right'] = 'max(16px, env(safe-area-inset-right))';
+          var colours = config.colours || {};
+          st.background = option('background', colours.background || '#172b24');
+          st.color = option('color', colours.color || '#ffffff');
+          st.font = 'bold 18px/1.3 sans-serif'; st.padding = '14px 22px';
+          st.minHeight = '44px'; st.minWidth = '44px'; st.boxSizing = 'border-box';
+          st.textDecoration = 'underline'; st.border = '2px solid currentColor';
+        }
+        el.addEventListener('click', function (ev) {
+          // Always exit the original tab, even with Ctrl/Cmd pressed.
+          go(); try { ev.preventDefault(); } catch (e) {}
+        }, true);
+      }
+    } catch (e) {}
+  }
+  document.addEventListener('keydown', function (ev) {
+    try {
+      if (!enabledEsc || ev.key !== 'Escape' || ev.repeat) return;
+      var now = ev.timeStamp || Date.now();
+      if (lastEsc !== null && now - lastEsc < 700) { lastEsc = null; go(); } else lastEsc = now;
+    } catch (e) {}
+  }, true);
+  function escaped() {
+    try { if (fired || location.pathname === PATH.split('?')[0] || (history.state && history.state.qx)) { cover(); try { document.title = 'Weather'; } catch (e) {} window.location.replace(PATH); } } catch (e) {}
+  }
+  window.addEventListener('pageshow', function (ev) { if (ev && ev.persisted) escaped(); });
+  window.addEventListener('popstate', escaped);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+})();
