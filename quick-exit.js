@@ -25,6 +25,50 @@
   var enabledEsc = option('escape', true);
   enabledEsc = enabledEsc !== false && enabledEsc !== 'false';
   var fired = false, lastEsc = null;
+  // Fenix can keep the image captured at load-complete rather than recapture
+  // when a tab backgrounds. Start white before that first capture, not at Exit.
+  var initialEnabled = option('initialCover', true);
+  initialEnabled = initialEnabled !== false && initialEnabled !== 'false';
+  var initialDelay = Number(option('initialCoverDelay', 0));
+  if (!Number.isFinite(initialDelay) || initialDelay < 0) initialDelay = 0;
+  initialDelay = Math.min(initialDelay, 5000);
+  var initialLayer = null, initialDone = !initialEnabled;
+  function positionInitialCover() {
+    if (initialDone || !initialLayer) return;
+    try {
+      // Keep the white surface above body content added by the HTML parser.
+      if (document.documentElement.lastElementChild !== initialLayer) document.documentElement.appendChild(initialLayer);
+    } catch (e) {}
+  }
+  function releaseInitialCover() {
+    if (initialDone) return;
+    initialDone = true;
+    try { if (initialLayer) initialLayer.remove(); } catch (e) {}
+  }
+  if (initialEnabled) {
+    try {
+      initialLayer = document.createElement('div');
+      initialLayer.id = 'qx-initial-cover';
+      initialLayer.setAttribute('aria-hidden', 'true');
+      var initialStyle = initialLayer.style;
+      initialStyle.setProperty('position', 'fixed', 'important');
+      initialStyle.setProperty('inset', '0', 'important');
+      initialStyle.setProperty('z-index', '2147483647', 'important');
+      initialStyle.setProperty('background', '#ffffff', 'important');
+      initialStyle.setProperty('pointer-events', 'none', 'important');
+      initialStyle.setProperty('display', 'block', 'important');
+      initialStyle.setProperty('margin', '0', 'important');
+      initialStyle.setProperty('padding', '0', 'important');
+      initialStyle.setProperty('border', '0', 'important');
+      positionInitialCover();
+      // A stalled resource must not leave the page visually blank forever.
+      window.setTimeout(releaseInitialCover, 10000);
+      function loadedForCover() { window.setTimeout(releaseInitialCover, initialDelay); }
+      if (document.readyState === 'complete') loadedForCover();
+      else window.addEventListener('load', loadedForCover, { once: true });
+    } catch (e) { releaseInitialCover(); }
+  }
+
   var FAV = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#4a90d9"/><circle cx="32" cy="32" r="12" fill="#ffd54a"/><g stroke="#ffd54a" stroke-width="4" stroke-linecap="round"><path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M49 15l-4 4M19 45l-4 4"/></g></svg>');
   function noop() {}
   function swallow(p) { try { if (p && typeof p.then === 'function') p.then(noop, noop); } catch (e) {} }
@@ -104,9 +148,10 @@
     try { window.requestAnimationFrame(function () { window.requestAnimationFrame(leaveAfterPaint); }); } catch (e) {}
   }
   window.__quickExit = go;
-  window.QuickExit = Object.assign({}, config, { newTabUrl: NEW, oldTabUrl: OLD, exitPath: PATH, go: go });
+  window.QuickExit = Object.assign({}, config, { newTabUrl: NEW, oldTabUrl: OLD, exitPath: PATH, initialCover: initialEnabled, initialCoverDelay: initialDelay, go: go });
   var injected = null;
   function bind() {
+    positionInitialCover();
     if (fired) { cover(); return; }
     try {
       if (!document.body) return;

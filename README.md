@@ -19,7 +19,15 @@ For an exit that exists before the script loads and also works without JavaScrip
 <script src="/quick-exit.js"></script>
 ~~~
 
-**A script cannot inject anything when JavaScript is disabled. Use the real link for the no-JS failsafe.** Put the real link early in the body. The synchronous head script arms Escape and the neutral overlay before the body renders, then injects a link as soon as the body exists and enhances any host link parsed later. A MutationObserver runs during parsing, with DOMContentLoaded as a fallback.\n\nUse async as the non-blocking alternative when necessary. Prefer data attributes with async; any separate configuration script must execute first. Its protection starts only after the script downloads and executes, so synchronous loading is preferred.\n\n~~~html\n<head>\n  <script src="/quick-exit.js" async></script>\n</head>\n~~~
+**A script cannot inject anything when JavaScript is disabled. Use the real link for the no-JS failsafe.** Put the real link early in the body. The synchronous head script arms Escape and the neutral overlay before the body renders, then injects a link as soon as the body exists and enhances any host link parsed later. A MutationObserver runs during parsing, with DOMContentLoaded as a fallback.
+
+Use async as the non-blocking alternative when necessary. Prefer data attributes with async; any separate configuration script must execute first. Its protection starts only after the script downloads and executes, so synchronous loading is preferred.
+
+~~~html
+<head>
+  <script src="/quick-exit.js" async></script>
+</head>
+~~~
 
 quick-exit.min.js is the equivalent minified build. There are no runtime dependencies, API calls, analytics or external resources. Exit triggers navigation to the configured third-party destinations, which make their own requests.
 
@@ -62,6 +70,8 @@ window.QuickExit = {
 | colours.background / background | data-background | #172b24, injected link background |
 | colours.color / color | data-color | #ffffff, injected link text and border |
 | escape | data-escape | true; false or string "false" disables double Escape |
+| initialCover | data-initial-cover | true; false disables the initial all-white viewport cover |
+| initialCoverDelay | data-initial-cover-delay | 0; extra milliseconds after load, clamped to 0–5000 |
 
 Custom destination URLs must use HTTPS without embedded credentials. The cleanup path must be same-origin and have a different pathname from the current page. Invalid values fall back to defaults.
 
@@ -126,6 +136,18 @@ Review domain boundaries. Clearing cookies can affect the registered domain and 
 
 There is no page-level API that reliably deletes browsing history or guarantees an unobservable visit. Do not describe this button as providing either.
 
+## Initial white cover (v1.1.0)
+
+Enabled by default. A plain white, text-free surface covers the whole viewport, including the Exit button, from synchronous head execution until the next timer task after window load. There is no intentional post-load delay by default (the shortest successful phone experiment, lab 3 case 1). The cover is removed without animation. Case 6 used an additional 1000 ms and also worked on the test phone; case 7 was inconsistent, and the blur experiment was rejected. A 10-second safety timer releases the initial cover if a resource stalls; browser scheduling can extend timers.
+
+Why cover a page on arrival? Firefox Android can preserve a thumbnail captured at load completion. Updating the page just before opening a new tab can be too late. This is a best-effort mitigation, based on successful lab case 1 on the test phone in both Firefox Android (blank preview) and Chrome Android (neutral grey skeleton preview), not a guarantee that thumbnails or browsing traces are erased. Native capture is asynchronous; the library cannot observe its completion. Sources and the compositor-detach race are linked in [the round-two research](docs/android-thumbnail-round2.md).
+
+The cover intercepts neither pointer events nor keyboard events. Exit links remain in their normal positions and can be clicked or keyboard-activated immediately, even while visually covered, and double Escape remains armed. Nothing is made inert, hidden from assistive technology, or removed from tab order. This deliberately trades a momentarily invisible control for a completely white snapshot. Hosts with unusually high stacking contexts, top-layer dialogs or fullscreen content need their own integration testing.
+
+Opt out with data-initial-cover="false" on the script, or initialCover: false in window.QuickExit. Set data-initial-cover-delay="1000" (or initialCoverDelay: 1000) for a longer post-load hold; the value is milliseconds, clamped to 0–5000. The opt-out leaves the original one-tap exit and plain server link intact.
+
+Use the recommended synchronous head script before any page content. Async or late loading cannot protect a snapshot already taken before the script ran. A blocked script or disabled JavaScript shows the normal site and retains the plain Exit link, with no initial cover. This cover does not rerun on blur, visibility changes or restored back/forward-cache pages.
+
 ## Browser support
 
 Optional APIs are feature-detected and independently guarded. The plain link works anywhere normal HTTPS links work.
@@ -133,7 +155,7 @@ Optional APIs are feature-detected and independently guarded. The plain link wor
 | Browser family | Routing / cleanup | Clear-Site-Data | Validation |
 | --- | --- | --- | --- |
 | Current Chromium / Chrome / Edge | Supported, subject to popup and storage settings | Core directives on secure origins | Real Chromium browser build 1248 with Playwright 1.64.1, including no-JS and HttpOnly cleanup |
-| Current Firefox | Expected; optional APIs vary | Core directives supported in current releases; cache behaviour has varied by release | Not run in this repository's validation |
+| Current Firefox | Expected; optional APIs vary | Core directives supported in current releases; cache behaviour has varied by release | Playwright Firefox desktop and Android-sized touch viewport; lab case 1 also passed Firefox Android on the test phone |
 | Current Safari / iOS WebKit | Expected; tab handling and async work can vary | Modern Safari has support; directives and versions vary | Not run in this repository's validation |
 | Older or restricted browsers | Plain-link fallback; partial or absent cleanup | May be ignored | Not exhaustively tested |
 

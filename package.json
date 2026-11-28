@@ -1,6 +1,6 @@
 {
   "name": "@lovelace-hq/quick-exit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Dependency-free quick exit drop-in",
   "license": "MIT",
