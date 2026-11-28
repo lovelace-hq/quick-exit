@@ -1,3 +1,5 @@
+// Streaming intentionally keeps load pending; do not wait for document.fonts.ready.
+process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http');
 const {chromium,firefox}=require('playwright');
