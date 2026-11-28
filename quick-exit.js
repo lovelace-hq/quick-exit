@@ -105,7 +105,7 @@
         var el = anchors[i];
         el.href = PATH;
         el.rel = 'noreferrer';
-        el.setAttribute('aria-keyshortcuts', enabledEsc ? 'Escape Escape' : '');
+        if (enabledEsc && !el.getAttribute('aria-description')) el.setAttribute('aria-description', 'Press Escape twice quickly to leave this page.');
         if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', option('label', 'Exit') + '. Leave this page quickly');
         // Existing anchors keep their host styling. Injected anchor is fixed and keyboard usable.
         if (anchors.length === 1 && !el.className && !el.id) {
@@ -113,8 +113,10 @@
           var st = el.style;
           st.position = 'fixed'; st.zIndex = '2147483646';
           var pos = option('position', 'top-right');
-          st[pos.indexOf('bottom') === 0 ? 'bottom' : 'top'] = 'max(16px, env(safe-area-inset-top))';
-          st[pos.indexOf('left') > -1 ? 'left' : 'right'] = 'max(16px, env(safe-area-inset-right))';
+          var vertical = pos.indexOf('bottom') === 0 ? 'bottom' : 'top';
+          st[vertical] = 'max(16px, env(safe-area-inset-' + vertical + '))';
+          var horizontal = pos.indexOf('left') > -1 ? 'left' : 'right';
+          st[horizontal] = 'max(16px, env(safe-area-inset-' + horizontal + '))';
           var colours = config.colours || {};
           st.background = option('background', colours.background || '#172b24');
           st.color = option('color', colours.color || '#ffffff');
