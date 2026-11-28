@@ -91,18 +91,28 @@
   }
   window.__quickExit = go;
   window.QuickExit = Object.assign({}, config, { newTabUrl: NEW, oldTabUrl: OLD, exitPath: PATH, go: go });
+  var injected = null;
   function bind() {
     try {
+      if (!document.body) return;
       var anchors = document.querySelectorAll('a[data-quick-exit]');
+      // Prefer a host link that arrives later in the HTML over our temporary one.
+      if (injected && anchors.length > 1) {
+        injected.remove(); injected = null;
+        anchors = document.querySelectorAll('a[data-quick-exit]');
+      }
       if (!anchors.length) {
         var a = document.createElement('a');
         a.setAttribute('data-quick-exit', '');
         a.textContent = option('label', 'Exit');
+        injected = a;
         document.body.appendChild(a);
         anchors = [a];
       }
       for (var i = 0; i < anchors.length; i++) {
         var el = anchors[i];
+        if (el.__quickExitBound) continue;
+        el.__quickExitBound = true;
         el.href = PATH;
         el.rel = 'noreferrer';
         if (enabledEsc && !el.getAttribute('aria-description')) el.setAttribute('aria-description', 'Press Escape twice quickly to leave this page.');
@@ -143,5 +153,18 @@
   }
   window.addEventListener('pageshow', function (ev) { if (ev && ev.persisted) escaped(); });
   window.addEventListener('popstate', escaped);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+  // Arm keys immediately, even in a synchronous head script before body exists.
+  // Observe parsing so the link appears at the first body, not only at DOM ready.
+  var observer;
+  if (document.readyState === 'loading') {
+    try {
+      observer = new MutationObserver(bind);
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+    document.addEventListener('DOMContentLoaded', function () {
+      bind();
+      if (observer) observer.disconnect();
+    }, { once: true });
+  }
+  bind();
 })();

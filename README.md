@@ -6,20 +6,20 @@ Quick Exit gives sensitive websites a visible way to leave quickly, without a fr
 
 ## Install in 30 seconds
 
-Copy quick-exit.js, exit.js and exit.html to your public directory. Map /exit to exit.html using a server recipe below. Include the script.
+Copy quick-exit.js, exit.js and exit.html to your public directory. Map /exit to exit.html using a server recipe below. Include the tiny script synchronously near the start of your head, before stylesheets and page content.
 
 ~~~html
-<script src="/quick-exit.js" defer></script>
+<script src="/quick-exit.js"></script>
 ~~~
 
 For an exit that exists before the script loads and also works without JavaScript, add a visible link. The script enhances it instead of adding another button. Style this existing link yourself.
 
 ~~~html
 <a data-quick-exit href="/exit" rel="noreferrer">Exit</a>
-<script src="/quick-exit.js" defer></script>
+<script src="/quick-exit.js"></script>
 ~~~
 
-**A script cannot inject anything when JavaScript is disabled. Use the real link for the no-JS failsafe.** Put it early in the document and the tiny script early in the head.
+**A script cannot inject anything when JavaScript is disabled. Use the real link for the no-JS failsafe.** Put the real link early in the body. The synchronous head script arms Escape and the neutral overlay before the body renders, then injects a link as soon as the body exists and enhances any host link parsed later. A MutationObserver runs during parsing, with DOMContentLoaded as a fallback.\n\nUse async as the non-blocking alternative when necessary. Prefer data attributes with async; any separate configuration script must execute first. Its protection starts only after the script downloads and executes, so synchronous loading is preferred.\n\n~~~html\n<head>\n  <script src="/quick-exit.js" async></script>\n</head>\n~~~
 
 quick-exit.min.js is the equivalent minified build. There are no runtime dependencies, API calls, analytics or external resources. Exit triggers navigation to the configured third-party destinations, which make their own requests.
 
@@ -28,7 +28,7 @@ quick-exit.min.js is the equivalent minified build. There are no runtime depende
 Set script attributes, or assign window.QuickExit in a separate same-origin JS file loaded before this script. Attributes take precedence. Changing the object after loading does not reconfigure the handler.
 
 ~~~html
-<script src="/quick-exit.js" defer
+<script src="/quick-exit.js"
   data-label="Exit"
   data-position="bottom-right"
   data-new-tab-url="https://weather.com/"
@@ -168,7 +168,7 @@ npm test
 
 The build regenerates the minified file and demo copies. Tests use a real local server and Chromium; loopback is a trustworthy origin. External destinations are intercepted with neutral test documents, so the suite tests routing and cleanup rather than third-party uptime.
 
-Tests cover popup allowed/blocked, JS disabled, cover/title/favicon order, double Escape/repeats, configuration/URL validation, existing links, strict CSP, independent client cleanup of storage/IndexedDB/caches/service workers/cookies, real server clearing of HttpOnly cookies, throwing APIs, server redirect whitelist, fallback markup and minified parity.
+Tests also stream incomplete HTML to verify synchronous and async head loading, Escape/overlay before body exists, injection before DOMContentLoaded, and later host-anchor enhancement without duplicate controls or handlers. Tests cover popup allowed/blocked, JS disabled, cover/title/favicon order, double Escape/repeats, configuration/URL validation, existing links, strict CSP, independent client cleanup of storage/IndexedDB/caches/service workers/cookies, real server clearing of HttpOnly cookies, throwing APIs, server redirect whitelist, fallback markup and minified parity.
 
 The Cloudflare handler runs in tests with its actual HTTP headers. Other host snippets are integration examples, not claims of deployment on eight platforms. Verify headers and no-JS routing on your actual host.
 

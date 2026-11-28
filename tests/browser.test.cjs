@@ -2,11 +2,17 @@ const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const {chromium}=require('playwright');
 let server,browser,base,worker;
+const streams = new Map();
 const html='<!doctype html><meta charset="utf-8"><title>Sample</title><script src="/quick-exit.js" defer></script><main>Private sample</main>';
 before(async()=>{
 worker=(await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync('demo/_worker.js')).toString('base64'))).default;
 server=http.createServer(async(req,res)=>{
 const url=new URL(req.url,'http://localhost');
+if(url.pathname.startsWith('/stream-')){
+ res.setHeader('Content-Type','text/html');
+ res.write('<!doctype html><html><head><title>Stream</title><script src="/quick-exit.js"'+(url.pathname.endsWith('async')?' async':'')+'></script>');
+ streams.set(url.pathname,res);return;
+}
 if(url.pathname==='/exit'){
 const response=await worker.fetch(new Request('https://localhost'+req.url),{});
 if(!url.searchParams.has('clientOnly'))response.headers.forEach((v,k)=>res.setHeader(k,v));
@@ -85,3 +91,37 @@ test('minified build routes identically',async()=>{
 const {ctx,page}=await setup();await page.addInitScript(()=>window.open=()=>null);await page.goto(base+'/min');await page.locator('[data-quick-exit]').click();await page.waitForURL('https://weather.com/');await ctx.close();});
 test('static fallback keeps no-JS refresh and enum script',()=>{
 assert.match(fs.readFileSync('exit.html','utf8'),/<noscript><meta http-equiv="refresh" content="0;url=https:\/\/weather.com\/"><\/noscript>/);assert.match(fs.readFileSync('exit.js','utf8'),/destination.*other/);});
+
+for (const mode of ['sync','async']) {
+ test(mode+' head loading binds at first body and enhances a later host anchor once',async()=>{
+  const {ctx,page}=await setup();
+  await page.goto(base+'/stream-'+mode,{waitUntil:'commit'});
+  await page.waitForFunction(()=>!!window.QuickExit);
+  assert.equal(await page.evaluate(()=>document.body),null);
+  assert.equal(await page.evaluate(()=>document.readyState),'loading');
+  const response=streams.get('/stream-'+mode);
+  response.write('</head><body><p>First content</p>');
+  await page.waitForSelector('[data-quick-exit]');
+  assert.equal(await page.evaluate(()=>document.readyState),'loading');
+  response.end('<a data-quick-exit class="host" href="/exit">Host Exit</a></body></html>');
+  await page.waitForLoadState('domcontentloaded');
+  assert.equal(await page.locator('[data-quick-exit]').count(),1);
+  assert.equal(await page.locator('[data-quick-exit]').textContent(),'Host Exit');
+  await ctx.close();
+ });
+ test(mode+' head loading arms Escape and overlay before body exists',async()=>{
+  const {ctx,page}=await setup();
+  await page.addInitScript(()=>window.open=()=>{window.early={covered:document.getElementById('qx-cover').style.display,title:document.title,body:!!document.body};return null;});
+  await page.goto(base+'/stream-'+mode,{waitUntil:'commit'});
+  await page.waitForFunction(()=>!!window.QuickExit);
+  const early=await page.evaluate(()=>{
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+   return window.early;
+  });
+  assert.deepEqual(early,{covered:'block',title:'Weather',body:false});
+  streams.get('/stream-'+mode).end();
+  await page.waitForFunction(()=>location.hostname==='weather.com');
+  await ctx.close();
+ });
+}
