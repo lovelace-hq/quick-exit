@@ -172,4 +172,4 @@ Tests cover popup allowed/blocked, JS disabled, cover/title/favicon order, doubl
 
 The Cloudflare handler runs in tests with its actual HTTP headers. Other host snippets are integration examples, not claims of deployment on eight platforms. Verify headers and no-JS routing on your actual host.
 
-The demo deploys demo/ as a Cloudflare Pages advanced-mode Worker. It makes no third-party requests until Exit.
+The demo includes the real no-JS anchor and deploys demo/ as a Cloudflare Pages advanced-mode Worker. It makes no third-party requests until Exit.
