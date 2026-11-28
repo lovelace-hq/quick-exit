@@ -198,6 +198,10 @@ The Cloudflare handler runs in tests with its actual HTTP headers. Other host sn
 
 The demo includes the real no-JS anchor and deploys demo/ as a Cloudflare Pages advanced-mode Worker. It makes no third-party requests until Exit.
 
+## Never set the disguise title statically
+
+The script applies its neutral title (Weather) only at click time. Do not put it in your own HTML `<title>`, `og:title` or `twitter:title`. Link previews (Discord, Slack, search) read the raw HTML and would show the disguise instead of your real page name. Give every page a proper static title and description.
+
 ## Neutral paint before switching tabs
 
 Exit immediately hides all body content and covers the document with a plain white loading surface, with a neutral title and favicon. It then gives the browser two animation frames before opening the new tab, capped by a 50ms timer if frames stall. The existing 300ms hard-navigation fallback starts after that. Timer scheduling is browser-controlled, so this is not an exact deadline or a guarantee that an operating-system tab thumbnail is refreshed. Firefox desktop and a Firefox Android-sized touch viewport are tested alongside Chromium; viewport emulation does not test the real Android tab switcher.
